@@ -1,12 +1,17 @@
-#HighStages provides the tools necessary to build a high-performance pipeline based system.
+#HighStages API
 
-> This is VERY preliminary description of the API for using HighStages.
+> This is VERY preliminary description of the API for using HighStages.  Do not trust it.  It *WILL* change.
 
-Each processing step in the pipeline is called a stage.  Each stage is implemented by a class derived directly or indirectly from a common base class, HighQueue::Stages::Stage.
+HighStages provides the tools necessary to build a high-performance pipeline-based system.  In particular the actual work is done by objects called Stages.  Messages are passed from one Stage to the next as they make their way through the pipeline.
+
+This document describes the API needed to define a Stage.
 
 ## A brief overview of The Stage class.
 
-The Stage class provides support for the Stage life-cycle which will be described in more detail below.   There are two methods that will be of most interest to a programmer developing a new Stage.
+Each Stage is implemented by a class derived directly or indirectly from a common base class, `HighQueue::Stages::Stage`.
+
+The Stage class provides support for the Stage life cycle.  This life cycle is described in more detail below.  
+To get started developing a new Stage, though, there are only two important methods.
 
 ```            
    virtual void handle(Message & message) = 0;
@@ -14,19 +19,25 @@ The Stage class provides support for the Stage life-cycle which will be describe
 ```
 
 ### The handle() method.
-Each stage needs to provide an implementation of the handle() method. This method is used to deliver a message to the stage. 
+Each Stage must provide an implementation of the handle() method. This method is used to deliver a message from the previous Stage.
 
-For most stages this method will perform all the stage-specific processing provided by this stage in this method, which of course can call other methods in this object, or can be attached to other objects as necessary to get the work done.  At some point in the processing the stage may have message(s) to send on down the pipeline.  It can do this by calling the send() method -- passing either the message it received via the handle() call, or a new message that was filled with data generated while handling the incoming message.
+For most Stages the handle() method will perform all the Stage-specific processing.  The handle() method may,of course, call on other methods and other objects to assist its work.
 
-The send() method may be called as many times as necessary during the processing of a single input message, or for some input messages it may not be necessary call send() at all.  The actual work being done by the stage determines this.
+At some point in the processing the Stage may have message(s) to send down the pipeline to the following Stage.  It can do this by calling the send() method -- passing either the message it received via the handle() call, or a new message that was filled with data generated while handling the incoming message.
 
-Note that once a message is passed to the the send method, the contents of that message will no longer be available to the sending stage.  Instead the message object will point to an empty buffer suitable for building the next output message.  In particular pointers and references to the contents of the old message are invalidated by the send call.
+The send() method may be called as many times as necessary during the processing of a single input message.  For some input messages it may not be necessary call send() at all.  The actual work being done by the stage determines this.
 
+Note that once a message is passed to the the send method, the contents of that message will no longer be available to the sending Stage.  Instead the message object will point to an empty buffer suitable for building the next output message.  In particular pointers and references to the contents of the old message are invalidated by the send call.
+
+> Note: If a Stage originates messages but does not accept them from previous Stages, the implementation of the handle() method should throw a run-time exception.
+
+> Note: It is perfectly acceptable to have a Stage that never calls send() -- the pipeline has to end somewhere.  However, Stages that never call send should check in the validation() step of the Stage life cycle to be sure that no destination (following Stage) was attached in order to detect configuration errors.
 
 ##The life cycle of a Stage
 
-During its lifetime, a typical stage will pass through a series of states. The framework will call methods to notifiy the stage of each of these states.  For most such calls no action is required.  The base class provides a default implementation for everything except the handle() method, so a stage implementation can ignore any state that is not relevant to it's purpose.
+During its lifetime, a typical Stage will pass through a series of states. The framework will call methods to notify the Stage of each of these states.  For most such calls no action is required and the Stage should not override the notification method. The base class provides a default implementation for everything except the handle() method.  A Stage implementation can ignore any state that is not relevant to it's purpose.
 
+###Stage Life Cycle
 1. Construct 
    * Provide a null constructor for use during production.  
       * Other constructors may be present for testing purposes.
@@ -40,7 +51,7 @@ During its lifetime, a typical stage will pass through a series of states. The f
    * Go live (open files, sockets, start threads, establish database connections, etc.)
    * Start should not fail due to bad configuration or attachments. 
      * Problems should have been identified in the validate step.
-   * Start may still fail due to "runtime issues" (remote host denied connection, can't open file, etc.)
+   * Start may still fail due to runtime issues (i.e.: remote host denied connection, can't open file, etc.)
 1: Handle
    * This is the workhorse method described above.
 1. Pause (optional)
@@ -49,7 +60,8 @@ During its lifetime, a typical stage will pass through a series of states. The f
    * Continue after a pause
 1. Stop
    * Begin the shut-down process.  Stop producing output.
-     * Note: handle may be called after stop.  The stage should decide what action is appropriate, but it
+     * Note: The handle() method may be called after stop is called.  
+       The Stage should decide what action is appropriate, but it
        should never call send() after receiving a call to stop().
 1. Finish
    * Final cleanup including joining threads, closing files and database connections, etc. 
@@ -58,5 +70,14 @@ During its lifetime, a typical stage will pass through a series of states. The f
 
 ##Classes derived from Stage.
 
+####StageToMessage
+
+It is extremely common for a Stage to send an output message to the next Stage in the pipeline.   This base class creates and allocates a Message (named outMessage_) for use by the handle() implementation, and checks to be sure a destination (following Stage) has been attached.
+
+####ThreadedStageToMessage
+
+Normally Stages run in the thread used to call the handle() method. Some Stages do not receive incoming Messages, but instead generate Message based on some external source.  These Stages may need a processing thread to perform the Message generation. This class creates a processing thread in response to the start() life cycle call.  It also requests that the thread stop in response to the stop() life cycle call, and actually joins the thread (waits for it to exit) and the finish() life cycle call.
+
+Stages derived from ThreadedStageToMessage must implement the pure virtual method named run() to do the work of the Stage.
 
 > END OF VERY PRELIMINARY DOCUMENTATION.  More is on the way.
