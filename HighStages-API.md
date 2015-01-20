@@ -2,7 +2,9 @@
 
 > This is VERY preliminary description of the API for using HighStages.  Do not trust it.  It *WILL* change.
 
-HighStages provides the tools necessary to build a high-performance pipeline-based system.  In particular the actual work is done by objects called Stages.  Messages are passed from one Stage to the next as they make their way through the pipeline.
+HighStages provides the tools necessary to build a high-performance pipeline-based system.  In particular the actual work is done by objects called Stages.  
+
+Messages are passed from one Stage to the next as they make their way through the pipeline.  Note that these are the same Messages used by HighQueue.  See the HighQueue API for more information the API provided by the Message object.
 
 This document describes the API needed to define a Stage.
 
@@ -11,6 +13,7 @@ This document describes the API needed to define a Stage.
 Each Stage is implemented by a class derived directly or indirectly from a common base class, `HighQueue::Stages::Stage`.
 
 The Stage class provides support for the Stage life cycle.  This life cycle is described in more detail below.  
+
 To get started developing a new Stage, though, there are only two important methods.
 
 ```            
