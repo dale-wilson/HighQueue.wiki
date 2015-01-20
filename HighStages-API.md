@@ -55,7 +55,7 @@ During its lifetime, a typical Stage will pass through a series of states. The f
    * Start should not fail due to bad configuration or attachments. 
      * Problems should have been identified in the validate step.
    * Start may still fail due to runtime issues (i.e.: remote host denied connection, can't open file, etc.)
-1: Handle
+1. Handle
    * This is the workhorse method described above.
 1. Pause (optional)
    * Temporarily stop sending to destination without releasing resources.
