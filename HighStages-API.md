@@ -22,7 +22,7 @@ To get started developing a new Stage, though, there are only two important meth
 ```
 
 ### The handle() method.
-Each Stage must provide an implementation of the handle() method. This method is used to deliver a message from the previous Stage.
+Each Stage must provide an implementation of the handle() method. This method is called when the previous Stage wishes to deliver a message to this Stage.
 
 For most Stages the handle() method will perform all the Stage-specific processing.  The handle() method may,of course, call on other methods and other objects to assist its work.
 
@@ -30,7 +30,7 @@ At some point in the processing the Stage may have message(s) to send down the p
 
 The send() method may be called as many times as necessary during the processing of a single input message.  For some input messages it may not be necessary call send() at all.  The actual work being done by the stage determines this.
 
-Note that once a message is passed to the the send method, the contents of that message will no longer be available to the sending Stage.  Instead the message object will point to an empty buffer suitable for building the next output message.  In particular pointers and references to the contents of the old message are invalidated by the send call.
+Note that once a message is passed to the the send method, the contents of that message will no longer be available to the sending Stage.  Instead the message object will contain an empty buffer suitable for building the next output message.  In particular pointers and references to the contents of the old message are invalidated by the send call.
 
 > Note: If a Stage originates messages but does not accept them from previous Stages, the implementation of the handle() method should throw a run-time exception.
 
