@@ -1,4 +1,4 @@
-The HighQueue API consists of the public interfaces of four primary classes:   Message, Connection, Consumer, and Producer.  
+The HighQueue API consists of the public interfaces of four primary classes:   Message, Connection, Consumer, and Producer.  [If you are looking for documentation on HighStages, click here](https://github.com/dale-wilson/HighQueue/wiki/HighStages-API)
 
 Three additional classes, CreationParameters, WaitStrategy, and MemoryPool, are used to initialize the HighQueue.
 
@@ -94,7 +94,7 @@ A typical use might look like:
 ```
 
 For local (in-process) HighQueues, there are no restrictions on the type of object that can be passed using this technique.
-Shared memory HighQueues impose some restrictions which are documented below.
+[Shared memory HighQueues impose some restrictions which are documented below.](#restrictions-on-objects-passed-via-shared-memory)
 
 Note that if the object to be sent is already present in memory not controlled by the Message, this
 technique still works.  Just use the object's copy or move constructor to emplace the data into the 
