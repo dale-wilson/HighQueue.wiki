@@ -10,14 +10,14 @@ A Connection provides access to a HighQueue.  A Connection may be used to create
   * If the Connection will be used to create a new HighQueue:
     * Construct a WaitStrategy or two.
         * The Consumer WaitStrategy specifies how Consumers wait for messages, 
-	* The Producer WaitStrategy specifies how Producers will wait when the queue is full.
-        *     Note: the same strategy can be used for both the Consumer and the Producers.		
-    *	Construct a CreationParameters object containing the WaitStrategys and other configuration information such as the number of messages that can be queued, the maximum size of a message, etc.
-	* Note that for performance reasons HighQueue does not do any dynamic memory allocation.  It must be configured properly at initialization time to achieve the best performance.
-	* Optionally create a MemoryPool to manage the memory used by Messages.
+        * The Producer WaitStrategy specifies how Producers will wait when the queue is full.
+            * Note: the same strategy can be used for both the Consumer and the Producers.		
+    * Construct a CreationParameters object containing the WaitStrategys and other configuration information such as the number of messages that can be queued, the maximum size of a message, etc.
+        * Note that for performance reasons HighQueue does not do any dynamic memory allocation.  It must be configured properly at initialization time to achieve the best performance.
+        * Optionally create a MemoryPool to manage the memory used by Messages.
     * Call Connection::createLocal() or Connection::createOrOpenShared() passing in the CreationParameters and the optional MemoryPool.
-	* If you don't supply a MemoryPool, the Connection will create one based on values from the CreationParameters.  
-		* The reasons for explicitly creating a MemoryPool rather than letting the Connection create one are described below. 
+        * If you don't supply a MemoryPool, the Connection will create one based on values from the CreationParameters.  
+            * The reasons for explicitly creating a MemoryPool rather than letting the Connection create one are described below. 
   * If the Connection will be used only to locate an existing HighQueue in shared memory
     * Call Connection::openExistingShared();
 
@@ -32,13 +32,13 @@ A Connection provides access to a HighQueue.  A Connection may be used to create
     connection->createLocal("HighQueue Name", parameters, memoryPool);   
 ```
 	
-The Connection may now be used to create a Consumer and one or more Producers.
+The Connection may now be used to create a Consumer, one or more Producers, and the necessary Messages.
 
 ###To Add a Consumer
   * Construct a Consumer passing the ConnectionPtr as an argument.
   * Construct a Message passing the ConnectionPtr as an argument.
     * Most consumers will need only one Message which should be created at the time the consumer is being initialized.  This Message will be reused for each message received.
-    * Accept a message from the HighQueue by calling either:
+  * Accept a message from the HighQueue by calling either:
       *	Consumer::tryGetNext(Message &), or
       *	Consumer::getNext(Message &)
         * If a message is available, these methods are identical. 
@@ -46,8 +46,8 @@ The Connection may now be used to create a Consumer and one or more Producers.
           * tryGetNext() returns immediately with a false result, whereas 
           * getNext() will wait for the message to return using the ConsumerWaitStrategy that was specified when the HighQueue was created.
           * getNext() may also return false if the HighQueue is shutting down.
-    * Use methods on the Message to access the information from the message.
-    * When the consumer no longer needs the contents of a message, it can simply reuse the message for the next tryGetNext() or getNext() call.
+  * Use methods on the Message to access the information from the message.
+  * When the consumer no longer needs the contents of a message, it can simply reuse the message for the next tryGetNext() or getNext() call.
 
 ```C++
     Consumer consumer(connection);
@@ -55,13 +55,13 @@ The Connection may now be used to create a Consumer and one or more Producers.
 ```  
   
 ###To Add One or More Producers
-  *	Construct a Producer passing the Connection as the contruction argument.
-  *	Construct a Message passing the Connection as an argument.
-    *	Most producers will need only one Message object which should be created at the time the producer is being initialized.  This Message object will be reused for each message being sent.
-  *	Populate the Message with the information to be passed to the consumer.
-    *	Several methods on the Message make this easy and type-safe.  These methods will be described later.
-  *	Publish the message by calling the Producer::publish(Message &); method.
-    *	When the publish() method returns, the Message will be empty, ready to be populated with the next message.
+  * Construct a Producer passing the Connection as the contruction argument.
+  * Construct a Message passing the Connection as an argument.
+    * Most producers will need only one Message object which should be created at the time the producer is being initialized.  This Message object will be reused for each message being sent.
+  * Populate the Message with the information to be passed to the consumer.
+      * Several methods on the Message make this easy and type-safe.  These methods will be described later.
+  * Publish the message by calling the Producer::publish(Message &); method.
+      * When the publish() method returns, the Message will be empty, ready to be populated with the next message.
 
 ```C++
     Producer producer(connection);
