@@ -1,51 +1,53 @@
-> Warning:  HighQueue is under very active development.  Recent changes have rendered some of the particular details of the descriptions below out of date, but this document still provides a good idea of the _feel_ of the API.   I'll update this document as soon as the recent changes are stable.
-
-
 The HighQueue API consists of the public interfaces of four primary classes:   Message, Connection, Consumer, and Producer.  
+
 Three additional classes, CreationParameters, WaitStrategy, and MemoryPool, are used to initialize the HighQueue.
+
 ###Start with a Connection
 A Connection provides access to a HighQueue.  A Connection may be used to create an initialize a new HighQueue, or it may be used to attach to an existing HighQueue (presumably in shared memory.)  Once the HighQueue is created or located, the Connection can be used to initialize Producer and Consumer clients.
 
 ####Step-by-step:
-  *	Construct a Connection object.  No construction arguments are required.
-  *	If the Connection will be used to create a new HighQueue:
-    *	Construct two WaitStrategys
-        * 	The Consumer WaitStrategy specifies how Consumers wait for messages, 
-		*   The Producer WaitStrategy specifies how Producers will wait when the queue is full.
-        *   Note: the same strategy can be used for both the Consumer and the Producers.		
+  * Construct a Connection object on the heap and assign it to a shared pointer (typedef: ConnectionPtr).  No construction arguments are required.
+  * If the Connection will be used to create a new HighQueue:
+    * Construct a WaitStrategy or two.
+        * The Consumer WaitStrategy specifies how Consumers wait for messages, 
+	* The Producer WaitStrategy specifies how Producers will wait when the queue is full.
+        *     Note: the same strategy can be used for both the Consumer and the Producers.		
     *	Construct a CreationParameters object containing the WaitStrategys and other configuration information such as the number of messages that can be queued, the maximum size of a message, etc.
-		* Note that for performance reasons HighQueue does not do any dynamic memory allocation.  Thus it must be configured properly at initialization time to achieve the best performance.
-	*   Optionally create a MemoryPool to manage the memory used by Messages.
-    *	Call Connection::createLocal() or Connection::createOrOpenShared() passing in the CreationParameters and the optional MemoryPool.
-		* If you don't supply a MemoryPool, the Connection will create one based on values from the CreationParameters.  
-		* The reasons for explicitly creating a MemoryPool rather than letting the Connection create one will be described below. 
-  *	If the Connection will be used only to locate an existing HighQueue in shared memory
-    *	Call Connection::openExistingShared();
+	* Note that for performance reasons HighQueue does not do any dynamic memory allocation.  It must be configured properly at initialization time to achieve the best performance.
+	* Optionally create a MemoryPool to manage the memory used by Messages.
+    * Call Connection::createLocal() or Connection::createOrOpenShared() passing in the CreationParameters and the optional MemoryPool.
+	* If you don't supply a MemoryPool, the Connection will create one based on values from the CreationParameters.  
+		* The reasons for explicitly creating a MemoryPool rather than letting the Connection create one are described below. 
+  * If the Connection will be used only to locate an existing HighQueue in shared memory
+    * Call Connection::openExistingShared();
 
 ```C++
-    ConsumerWaitStrategy strategy(spinCount, yieldCount); 
-    CreationParameters parameters(strategy, entryCount, messageBytes);
-    MemoryPoolPtr memoryPool(new MemoryPool(messageBytes, messageCount));
-    Connection connection;
-	connection->createLocal("HighQueue Name", parameters, memoryPool);   
+    WaitStrategy producerStrategy(spinCount, yieldCount); 
+    WaitStrategy consumerStrategy(....);
+    bool discardMessagesIfNoConsumer = false;
+    CreationParameters parameters(producerStrategy, consumerStrategy, 
+         discardMessagesIfNoConsumer, entryCount, messageBytes);
+    auto memoryPool = std::make_shared<MemoryPool>(messageBytes, messageCount));
+    auto connection = std::make_shared<Connection>
+    connection->createLocal("HighQueue Name", parameters, memoryPool);   
 ```
 	
-This Connection object may now be used to create a Consumer and one or more Producers.
+The Connection may now be used to create a Consumer and one or more Producers.
 
 ###To Add a Consumer
-  *	Construct a Consumer passing the Connection as an argument.
-  *	Construct a Message passing the Connection as an argument.
-    *	Most consumers will need only one Message which should be created at the time the consumer is being initialized.  This Message will be reused for each message received.
-    *	Accept a message from the HighQueue by calling either:
+  * Construct a Consumer passing the ConnectionPtr as an argument.
+  * Construct a Message passing the ConnectionPtr as an argument.
+    * Most consumers will need only one Message which should be created at the time the consumer is being initialized.  This Message will be reused for each message received.
+    * Accept a message from the HighQueue by calling either:
       *	Consumer::tryGetNext(Message &), or
       *	Consumer::getNext(Message &)
-    *	If a message is available, these methods are identical. 
-    *	If no message is available 
-      *	tryGetNext() returns immediately with a false result, whereas 
-      *	getNext() will wait for the message to return using the ConsumerWaitStrategy that was specified when the HighQueue was created.
-        *	getNext() may also return false if the HighQueue is shutting down.
-  *	Use methods on the Message to access the information from the message.
-  *	When the consumer no longer needs the contents of a message, it can simply reuse the message for the next tryGetNext() or getNext() call.
+        * If a message is available, these methods are identical. 
+        * If no message is available: 
+          * tryGetNext() returns immediately with a false result, whereas 
+          * getNext() will wait for the message to return using the ConsumerWaitStrategy that was specified when the HighQueue was created.
+          * getNext() may also return false if the HighQueue is shutting down.
+    * Use methods on the Message to access the information from the message.
+    * When the consumer no longer needs the contents of a message, it can simply reuse the message for the next tryGetNext() or getNext() call.
 
 ```C++
     Consumer consumer(connection);
@@ -67,30 +69,32 @@ This Connection object may now be used to create a Consumer and one or more Prod
 ```  
 
 ##Populating a Message Before Publishing it
+
 At any particular time a Message object owns a block of memory.  The Producer client should populate
 its Message with the data to be sent, then call Producer::publish() to actually send the message.
 
 There are several ways in which the Producer can populate the message depending on what type of
 data is being sent and where the Producer gets the data.
 
-###Using Emplace (placement construction) to send an object.
+###Using emplaceBack() (placement construction) to send an object.
 
 If the data to be delivered is actually an object that the Producer will construct, the most effective
-way to populate the Message is to use the emplace method.  This uses a placement new operatation to 
-construct the object in place.   [This is similar to the emplace_back() operaton on a std::vector, hence the name emplace]
+way to populate the Message is to use the emplaceBack() method.  This uses a placement new operatation to 
+construct the object in place.   
+> [This is similar to the emplace_back() operaton on a std::vector, hence the name emplaceBack]
 
 A typical use might look like:
 ```C++
 	while(! stopping)
    {
-        auto myObject = producerMessage.emplace<MyClass>(construction arguments go here);
+        auto myObject = producerMessage.emplaceBack<MyClass>(construction arguments go here);
         myObject.addAdditionalInformationAsNecessary(additional info);
         producer.publish(producerMessage);
    }
 ```
 
 For local (in-process) HighQueues, there are no restrictions on the type of object that can be passed using this technique.
-Shared memory HighQueues impose some restrictions ---todo: document the restrictions [PODS]
+Shared memory HighQueues impose some restrictions which are documented below.
 
 Note that if the object to be sent is already present in memory not controlled by the Message, this
 technique still works.  Just use the object's copy or move constructor to emplace the data into the 
@@ -106,7 +110,7 @@ For example:
 ```C++
     while(! stopping)
     {
-        auto buffer = producerMessage.get();
+        auto buffer = producerMessage.getWritePosition();
         auto size = producerMessage.available();
         auto bytesRead = DataSource::read(buffer, size);
         producerMessage.setUsed(bytesRead);
@@ -140,11 +144,13 @@ When the data is split, call appendBinaryCopy twice.
 
 ###Et cetera
 
-Other techniques can be used to populate the Message.  
+Other techniques can be used to populate the Message. 
+ 
 For example fields can be appended to the buffer one-at-a-time in a (relatively) safe manner.
 See the append* methods for details.
 
 ## Access Data From a Received Message.
+
 The Message used by the Consumer in the tryGetNext() or getNext() method will have access to the
 same memory that was used by the Producer to publish the message (note: the Publisher no longer has
 access to this memory.)
@@ -153,14 +159,14 @@ Several techniques are available to allow the Consumer to safely access this dat
 
 ###Accessing data in an application defined object.
 
-The Message::cast<Type>() method will return a reference to an object of the specified type 
+The Message::get<Type>() method will return a reference to an object of the specified type 
 residing in the buffer.  This is the most effective way to access incoming data.
 
 Example:
 ```C++
    while(consumer.getNext(consumerMessage))
    {
-        auto myObject = consumerMessage.cast<MyClass>();
+        auto myObject = consumerMessage.get<MyClass>();
         myObject.doSomethingInteresting(); // or
         doSomethingInteresting(myObject);
         consumerMessage.delete<myObject>(); // optional: calls the objects destructor if necessary.
@@ -184,6 +190,9 @@ Again other techniques are available.  See Message::get() for ideas.
 
 ##Sharing a pool of memory between multiple HighQueues.
 TODO: Explain how to do it and why you might want to.
+
+##Restrictions on objects passed via shared memory
+TODO: Will be documented here RSN.
 
 ###API Notes
   *	The producer may take as long as it needs to construct a message directly in the Message. If there are other producers using the same HighQueue they will be unaffected by the time it takes a particular producer to prepare its message for publication.
