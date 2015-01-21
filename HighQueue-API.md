@@ -1,5 +1,6 @@
-The HighQueue API consists of the public interfaces of four primary classes:   Message, Connection, Consumer, and Producer.  [If you are looking for documentation on HighStages, click here](https://github.com/dale-wilson/HighQueue/wiki/HighStages-API)
+[If you are looking for documentation on HighStages, click here](https://github.com/dale-wilson/HighQueue/wiki/HighStages-API)
 
+The HighQueue API consists of the public interfaces of four primary classes:   Message, Connection, Consumer, and Producer.  
 Three additional classes, CreationParameters, WaitStrategy, and MemoryPool, are used to initialize the HighQueue.
 
 ###Start with a Connection
