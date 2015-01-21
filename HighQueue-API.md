@@ -17,7 +17,7 @@ A Connection provides access to a HighQueue.  A Connection may be used to create
         * Optionally create a MemoryPool to manage the memory used by Messages.
     * Call Connection::createLocal() or Connection::createOrOpenShared() passing in the CreationParameters and the optional MemoryPool.
         * If you don't supply a MemoryPool, the Connection will create one based on values from the CreationParameters.  
-            * The reasons for explicitly creating a MemoryPool rather than letting the Connection create one are described below. 
+            * [The reasons for explicitly creating a MemoryPool rather than letting the Connection create one are described below.](#sharing-a-pool-of-memory-between-multiple-highqueues) 
   * If the Connection will be used only to locate an existing HighQueue in shared memory
     * Call Connection::openExistingShared();
 
