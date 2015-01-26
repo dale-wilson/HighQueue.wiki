@@ -14,17 +14,22 @@ Each Stage is implemented by a class derived directly or indirectly from a commo
 
 The Stage class provides support for the Stage life cycle.  This life cycle is described in more detail below.  
 
-To get started developing a new Stage, though, there are only two important methods.
+To get started developing a new Stage, though, there are only a few important methods.
 
 ```            
-   virtual void handle(Message & message) = 0;
+   virtual void handle(Message & message);
+   virtual void run();
    void send(Message & message);
 ```
-
 ### The handle() method.
-Each Stage must provide an implementation of the handle() method. This method is called when the previous Stage wishes to deliver a message to this Stage.
 
-For most Stages the handle() method will perform all the Stage-specific processing.  The handle() method may,of course, call on other methods and other objects to assist its work.
+Stages that expect to receive messages from other Stages must provide an implementation of the handle() method. This method is called when the previous Stage wishes to deliver a message to this Stage.
+
+The default implement ion of the Handle() method throws an exception indicating a Message was delivered to a Stage that was not expecting it.
+
+For most Stages the handle() method will perform all the Stage-specific processing.  The handle() method may, of course, call on other methods and other objects to assist its work.
+
+###The Send() method.
 
 At some point in the processing the Stage may have message(s) to send down the pipeline to the following Stage.  It can do this by calling the send() method -- passing either the message it received via the handle() call, or a new message that was filled with data generated while handling the incoming message.
 
@@ -32,9 +37,16 @@ The send() method may be called as many times as necessary during the processing
 
 Note that once a message is passed to the the send method, the contents of that message will no longer be available to the sending Stage.  Instead the message object will contain an empty buffer suitable for building the next output message.  In particular pointers and references to the contents of the old message are invalidated by the send call.
 
-> Note: If a Stage originates messages but does not accept them from previous Stages, the implementation of the handle() method should throw a run-time exception.
-
 > Note: It is perfectly acceptable to have a Stage that never calls send() -- the pipeline has to end somewhere.  However, Stages that never call send should check in the validation() step of the Stage life cycle to be sure that no destination (following Stage) was attached in order to detect configuration errors.
+
+
+### Alternatives to Handle: boost asio handle or the run() method.
+
+Some Stages do not handle incoming Messages, but actually generate Messages from other sources.  Examples include a Stage that reads incoming messages from a socket, or a Stage that monitoreds a hardware device and generates messages when a significant state change occurs.
+
+For the Stages that read data from a socket, the suggested approach is to use boost::asio.   HighStages includes a support class, AsioService to facilitate using asio.   Since the AsioService has its own thread pool and monitors sockets and other asynchronous sources of data, the Stage can use the asio handle() callback methods to trigger sending messages.   Care should be take ensure that the downstream stages are called in a single thread (at a time).  The asio strand support can provide this, or each Asio based Stage can simply only have one outstanding request at a time.
+
+For the cases in which Asio is not suitable, HighStages also includes support for starting a separate thread to service a stage.  Stages which need this capability should implement the virtual run() method.  The run() method is executed in a Stage-specific thread.  It should contain a loop that continues to generate messages until the stopping_ flag in the Stage base class is set.
 
 ##The life cycle of a Stage
 
