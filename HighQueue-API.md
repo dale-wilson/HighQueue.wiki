@@ -78,7 +78,8 @@ A typical use might look like:
 ```C++
 	while(! stopping)
    {
-        auto myObject = producerMessage.emplaceBack<MyClass>(construction arguments go here);
+        auto myObject = producerMessage.emplaceBack<MyClass>(
+                            construction arguments go here);
         myObject.addAdditionalInformationAsNecessary(additional info);
         producer.publish(producerMessage);
    }
@@ -87,15 +88,11 @@ A typical use might look like:
 For local (in-process) HighQueues, there are no restrictions on the type of object that can be passed using this technique.
 [Shared memory HighQueues impose some restrictions which are documented below.](#restrictions-on-objects-passed-via-shared-memory)
 
-Note that if the object to be sent is already present in memory not controlled by the Message, this
-technique still works.  Just use the object's copy or move constructor to emplace the data into the 
-Message.
+Note that if the object to be sent is already present in memory not controlled by the Message,  use the object's copy or move constructor to emplace the data into the Message.
 
 ###Reading complete messages directly into the Message's buffer.
 
-If the data to be sent comes from a source that can read or compose a data 
-into a caller-supplied buffer, you can have the source operate directly into the Message's 
-buffer by calling Message::get() and Message::available().
+If the data to be sent comes from a source that can read or compose a data  into a caller-supplied buffer, you can have the source operate directly into the Message's buffer by calling Message::getWritePosition() and Message::available() to find the location and length of the buffer.
 
 For example:
 ```C++
@@ -103,7 +100,7 @@ For example:
     {
         auto buffer = producerMessage.getWritePosition();
         auto size = producerMessage.available();
-        auto bytesRead = DataSource::read(buffer, size);
+        auto bytesRead = dataSource.read(buffer, size);
         producerMessage.setUsed(bytesRead);
         producer.publish(producerMessage);
     }
@@ -142,25 +139,26 @@ See the append* methods for details.
 
 ## Access Data From a Received Message.
 
+Accept a message from the HighQueue by calling either:
+* Consumer::tryGetNext(Message &), or
+* Consumer::getNext(Message &)
+  * If a message is available, these methods are identical. 
+  * If no message is available: 
+    * tryGetNext() returns immediately with a false result, whereas 
+    * getNext() will wait for the message to return using the ConsumerWaitStrategy that was specified when the HighQueue was created.
+      * getNext() may also return false if the HighQueue is shutting down.
 
-  * Accept a message from the HighQueue by calling either:
-      *	Consumer::tryGetNext(Message &), or
-      *	Consumer::getNext(Message &)
-        * If a message is available, these methods are identical. 
-        * If no message is available: 
-          * tryGetNext() returns immediately with a false result, whereas 
-          * getNext() will wait for the message to return using the ConsumerWaitStrategy that was specified when the HighQueue was created.
-          * getNext() may also return false if the HighQueue is shutting down.
-  * Use methods on the Message to access the information from the message.
-  * When the consumer no longer needs the contents of a message, it can simply reuse the message for the next tryGetNext() or getNext() call.
+Use methods on the Message to access the information from the message.
+
+When the consumer no longer needs the contents of a message, it can simply reuse the message for the next tryGetNext() or getNext() call.
 
 The Message used by the Consumer in the tryGetNext() or getNext() method will have access to the
 same memory that was used by the Producer to publish the message (note: the Publisher no longer has
 access to this memory.)
 
-Several techniques are available to allow the Consumer to safely access this data.
+Several techniques are available to allow the Consumer to safely access the data in a message
 
-###Accessing data in an application defined object.
+###Accessing message data as an application defined object.
 
 The Message::get<Type>() method will return a reference to an object of the specified type 
 residing in the buffer.  This is the most effective way to access incoming data.
@@ -192,13 +190,15 @@ Example:
 Again other techniques are available.  See Message::get() for ideas.
 
 ##Sharing a pool of memory between multiple HighQueues.
-TODO: Explain how to do it and why you might want to.
+Although the Connection has the ability to construct a MemoryPool in the same memory block as the HighQueue, this is intended for use with HighQueues that reside in shared memory.  In that case having the memory in the same block as the HighQueue itself is important to ensure that all processes sharing the HighQueue have access to the message buffers.  
+
+For local (non-shared memory) the memory pool should be allocated separately and all HighQueues in the process should share the same pool.  This avoids an issue at shutdown.  Because the memory blocks get passed around as the HighQueus operate, it is quite likely that one HighQueue will actually "own" a Message buffer that was originally associated with another HighQueue.  If the MemoryPool is embedded in the HighQueue block itself, it might be released while there are other references to it -- resulting in invalid memory accesses at shut down time.   Using a common MemoryPool avoids these issues and allows the system to shut down cleanly.
 
 ##Restrictions on objects passed via shared memory
-TODO: Will be documented here RSN.
+TODO: Will be documented here RSN.   As of the time of this writing (late January 15) shared memory HighQueues are disabled.  The worked in the original proof-of-concept work, but support for them has not evolved along with other features of HighQueue. It will be easy to re-enable shared memory HighQueues when the dust settles from other development work.  If you need them *NOW* contact me about sponsoring the work!
 
 ###API Notes
   * The producer may take as long as it needs to construct a message directly in the Message. If there are other producers using the same HighQueue they will be unaffected by the time it takes a particular producer to prepare its message for publication.
   * Clients lose access to information in a message once they use the Message object in a publish() or getNext() call.  In particular pointers and references to the data contained in a message are invalided when the Message object is reused.
   * When a client is ready to exit, it simply lets the Message and Producer or Consumer objects go out of scope (or otherwise be deleted.)  This cleans up the resources used by the client.
-    * The Connection will still be ready to service additional clients.
+    * If the application still has a shared pointer to the Connection, the Connection can still be used to service additional clients.
