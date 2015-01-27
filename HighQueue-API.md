@@ -15,7 +15,8 @@ A Connection provides access to a HighQueue.  A Connection may be used to create
             * Note: the same strategy can be used for both the Consumer and the Producers.		
     * Construct a CreationParameters object containing the WaitStrategys and other configuration information such as the number of messages that can be queued, the maximum size of a message, etc.
         * Note that for performance reasons HighQueue does not do any dynamic memory allocation.  It must be configured properly at initialization time to achieve the best performance.
-        * Create a MemoryPool to manage the memory used by Messages (this is optional but strongly recommended for local HighQueues -- those that do not reside in Shared Memory.)
+    * Create a MemoryPool to manage the memory used by Messages.
+      * This is optional but strongly recommended for local HighQueues -- those that do not reside in Shared Memory.
     * Call Connection::createLocal() or Connection::createOrOpenShared() passing in the CreationParameters and the optional MemoryPool.
         * If you don't supply a MemoryPool, the Connection will create one based on values from the CreationParameters.  
             * [The reasons for explicitly creating a MemoryPool rather than letting the Connection create one are described below.](#sharing-a-pool-of-memory-between-multiple-highqueues) 
