@@ -50,20 +50,19 @@ The Connection may now be used to create a Consumer, one or more Producers, and 
   * Construct a Producer passing the Connection as the contruction argument.
   * Construct a Message passing the Connection as an argument.
     * Most producers will need only one Message object which should be created at the time the producer is being initialized.  This Message object will be reused for each message being sent.
-  * Populate the Message with the information to be passed to the consumer.
-      * Several methods on the Message make this easy and type-safe.  These methods will be described later.
-  * Publish the message by calling the Producer::publish(Message &); method.
-      * When the publish() method returns, the Message will be empty, ready to be populated with the next message.
 
 ```C++
     Producer producer(connection);
     Message producerMessage(connection);
 ```  
 
-##Populating a Message Before Publishing it
+##Populating and Publishing a Message
 
-At any particular time a Message object owns a block of memory.  The Producer client should populate
-its Message with the data to be sent, then call Producer::publish() to actually send the message.
+At any particular time a Message object owns a block of memory.  The Producer client should populate the block of memory owned by its Message with the data to be sent, then call Producer::publish() to actually send the message.
+
+When the publish() method returns, the Message will be empty, ready to be populated with the next message.
+
+###Populating a message
 
 There are several ways in which the Producer can populate the message depending on what type of
 data is being sent and where the Producer gets the data.
@@ -87,6 +86,7 @@ A typical use might look like:
 ```
 
 For local (in-process) HighQueues, there are no restrictions on the type of object that can be passed using this technique.
+
 [Shared memory HighQueues impose some restrictions which are documented below.](#restrictions-on-objects-passed-via-shared-memory)
 
 Note that if the object to be sent is already present in memory not controlled by the Message,  use the object's copy or move constructor to emplace the data into the Message.
@@ -140,7 +140,7 @@ See the append* methods for details.
 
 ## Access Data From a Received Message.
 
-Accept a message from the HighQueue by calling either:
+The Consumer may accept a message from the HighQueue by calling either:
 * Consumer::tryGetNext(Message &), or
 * Consumer::getNext(Message &)
   * If a message is available, these methods are identical. 
