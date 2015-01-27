@@ -1,4 +1,4 @@
-[If you are looking for documentation on HighStages, click here](https://github.com/dale-wilson/HighQueue/wiki/HighStages-API)
+> [If you are looking for documentation on HighStages, click here](https://github.com/dale-wilson/HighQueue/wiki/HighStages-API)
 
 The HighQueue API consists of the public interfaces of four primary classes:   Message, Connection, Consumer, and Producer.  
 Three additional classes, CreationParameters, WaitStrategy, and MemoryPool, are used to initialize the HighQueue.
@@ -8,14 +8,14 @@ A Connection provides access to a HighQueue.  A Connection may be used to create
 
 ####Step-by-step:
   * Construct a Connection object on the heap and assign it to a shared pointer (typedef: ConnectionPtr).  No construction arguments are required.
-  * If the Connection will be used to create a new HighQueue:
-    * Construct a WaitStrategy or two.
+  * If the Connection will be used to create a new HighQueue (either local or in shared memory):
+    * Construct a WaitStrategy (or two.)
         * The Consumer WaitStrategy specifies how Consumers wait for messages, 
         * The Producer WaitStrategy specifies how Producers will wait when the queue is full.
             * Note: the same strategy can be used for both the Consumer and the Producers.		
     * Construct a CreationParameters object containing the WaitStrategys and other configuration information such as the number of messages that can be queued, the maximum size of a message, etc.
         * Note that for performance reasons HighQueue does not do any dynamic memory allocation.  It must be configured properly at initialization time to achieve the best performance.
-        * Optionally create a MemoryPool to manage the memory used by Messages.
+        * Create a MemoryPool to manage the memory used by Messages (this is optional but strongly recommended for local HighQueues -- those that do not reside in Shared Memory.)
     * Call Connection::createLocal() or Connection::createOrOpenShared() passing in the CreationParameters and the optional MemoryPool.
         * If you don't supply a MemoryPool, the Connection will create one based on values from the CreationParameters.  
             * [The reasons for explicitly creating a MemoryPool rather than letting the Connection create one are described below.](#sharing-a-pool-of-memory-between-multiple-highqueues) 
@@ -39,16 +39,6 @@ The Connection may now be used to create a Consumer, one or more Producers, and 
   * Construct a Consumer passing the ConnectionPtr as an argument.
   * Construct a Message passing the ConnectionPtr as an argument.
     * Most consumers will need only one Message which should be created at the time the consumer is being initialized.  This Message will be reused for each message received.
-  * Accept a message from the HighQueue by calling either:
-      *	Consumer::tryGetNext(Message &), or
-      *	Consumer::getNext(Message &)
-        * If a message is available, these methods are identical. 
-        * If no message is available: 
-          * tryGetNext() returns immediately with a false result, whereas 
-          * getNext() will wait for the message to return using the ConsumerWaitStrategy that was specified when the HighQueue was created.
-          * getNext() may also return false if the HighQueue is shutting down.
-  * Use methods on the Message to access the information from the message.
-  * When the consumer no longer needs the contents of a message, it can simply reuse the message for the next tryGetNext() or getNext() call.
 
 ```C++
     Consumer consumer(connection);
@@ -152,6 +142,18 @@ See the append* methods for details.
 
 ## Access Data From a Received Message.
 
+
+  * Accept a message from the HighQueue by calling either:
+      *	Consumer::tryGetNext(Message &), or
+      *	Consumer::getNext(Message &)
+        * If a message is available, these methods are identical. 
+        * If no message is available: 
+          * tryGetNext() returns immediately with a false result, whereas 
+          * getNext() will wait for the message to return using the ConsumerWaitStrategy that was specified when the HighQueue was created.
+          * getNext() may also return false if the HighQueue is shutting down.
+  * Use methods on the Message to access the information from the message.
+  * When the consumer no longer needs the contents of a message, it can simply reuse the message for the next tryGetNext() or getNext() call.
+
 The Message used by the Consumer in the tryGetNext() or getNext() method will have access to the
 same memory that was used by the Producer to publish the message (note: the Publisher no longer has
 access to this memory.)
@@ -196,9 +198,7 @@ TODO: Explain how to do it and why you might want to.
 TODO: Will be documented here RSN.
 
 ###API Notes
-  *	The producer may take as long as it needs to construct a message directly in the Message. If there are other producers using the same HighQueue they will be unaffected by the time it takes a particular producer to prepare its message for publication.
-  *	Clients lose access to information in a message once they use the Message object in a publish() or getNext() call.  In particular pointers and references to the data contained in a message are invalided when the Message object is reused.
-  *	When a client is ready to exit, it simply lets the Message and Producer or Consumer objects go out of scope (or otherwise be deleted.)  This cleans up the resources used by the client.
-    *	The Connection will still be ready to service additional clients.
-  *	The Connection object MUST live longer than all clients and Messages that use it.  
-    *	This requirement is not currently enforced.
+  * The producer may take as long as it needs to construct a message directly in the Message. If there are other producers using the same HighQueue they will be unaffected by the time it takes a particular producer to prepare its message for publication.
+  * Clients lose access to information in a message once they use the Message object in a publish() or getNext() call.  In particular pointers and references to the data contained in a message are invalided when the Message object is reused.
+  * When a client is ready to exit, it simply lets the Message and Producer or Consumer objects go out of scope (or otherwise be deleted.)  This cleans up the resources used by the client.
+    * The Connection will still be ready to service additional clients.
