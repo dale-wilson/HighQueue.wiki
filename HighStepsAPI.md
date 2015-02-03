@@ -1,4 +1,4 @@
-#HighSteps PI
+#HighSteps API
 
 > This is VERY preliminary description of the API for using HighSteps.  Do not trust it.  It *WILL* change.
 
