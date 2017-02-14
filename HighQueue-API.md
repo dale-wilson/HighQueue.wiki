@@ -23,6 +23,7 @@ A Connection provides access to a HighQueue.  A Connection may be used to create
   * If the Connection will be used only to locate an existing HighQueue in shared memory no WaitStrategys or CreationParameters are needed.
     * Call Connection::openExistingShared();
 
+####Example:
 ```C++
     WaitStrategy producerStrategy(spinCount, yieldCount); 
     WaitStrategy consumerStrategy(....);
@@ -40,7 +41,7 @@ The Connection may now be used to create a Consumer, one or more Producers, and 
   * Construct a Consumer passing the ConnectionPtr as an argument.
   * Construct a Message passing the ConnectionPtr as an argument.
     * Most consumers will need only one Message which should be created at the time the consumer is being initialized.  This Message will be reused for each message received.
-
+####Example:
 ```C++
     Consumer consumer(connection);
     Message consumerMessage(connection);
@@ -58,9 +59,9 @@ The Connection may now be used to create a Consumer, one or more Producers, and 
 
 ##Populating and Publishing a Message
 
-At any particular time a Message object owns a block of memory.  The Producer client should populate the block of memory owned by its Message with the data to be sent, then call Producer::publish() to actually send the message.
+At any particular time the Producer's Message object owns a block of memory.  The Producer client should populate the block of memory currently owned by its Message with the data to be sent, then call Producer::publish() to actually send the message.
 
-When the publish() method returns, the Message will be empty, ready to be populated with the next message.
+When the publish() method returns, the Message will have a new, empty block of memory into which the Producer can write the next message to be published.
 
 ###Populating a message
 
@@ -70,7 +71,7 @@ data is being sent and where the Producer gets the data.
 ###Using emplaceBack() (placement construction) to send an object.
 
 If the data to be delivered is actually an object that the Producer will construct, the most effective
-way to populate the Message is to use the emplaceBack() method.  This uses a placement new operatation to 
+way to populate the Message is to use the Message::emplaceBack() method.  This uses a placement new operation to 
 construct the object in place.   
 > [This is similar to the emplace_back() operaton on a std::vector, hence the name emplaceBack]
 
@@ -93,7 +94,7 @@ Note that if the object to be sent is already present in memory not controlled b
 
 ###Reading complete messages directly into the Message's buffer.
 
-If the data to be sent comes from a source that can read or compose a data  into a caller-supplied buffer, you can have the source operate directly into the Message's buffer by calling Message::getWritePosition() and Message::available() to find the location and length of the buffer.
+If the data to be sent comes from a source that can read or compose a data  into a caller-supplied buffer (for example a UDP socket), you can have the source operate directly into the Message's buffer by calling Message::getWritePosition() and Message::available() to find the location and length of the buffer.
 
 For example:
 ```C++
@@ -135,7 +136,7 @@ When the data is split, call appendBinaryCopy twice.
 
 Other techniques can be used to populate the Message. 
  
-For example fields can be appended to the buffer one-at-a-time in a (relatively) safe manner.
+For example fields can be appended to the buffer one-at-a-time in a safe manner.
 See the append* methods for details.
 
 ## Access Data From a Received Message.
