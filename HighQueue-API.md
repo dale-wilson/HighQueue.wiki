@@ -1,24 +1,25 @@
 > [If you are looking for documentation on HighStages, click here](https://github.com/dale-wilson/HighQueue/wiki/HighStages-API)
 
-The HighQueue API consists of the public interfaces of four primary classes:   Message, Connection, Consumer, and Producer.  
-Three additional classes, CreationParameters, WaitStrategy, and MemoryPool, are used to initialize the HighQueue.
+The HighQueue API consists of the public interfaces of four primary classes:   `Message`, `Connection`, `Consumer`, and `Producer`.  
 
-###Start with a Connection
-A Connection provides access to a HighQueue.  A Connection may be used to create an initialize a new HighQueue, or it may be used to attach to an existing HighQueue (presumably in shared memory.)  Once the HighQueue is created or located, the Connection can be used to initialize Producer and Consumer clients.
+Three additional classes, `CreationParameters`, `WaitStrategy`, and `MemoryPool`, are used to initialize the HighQueue.
+
+###Start with a `Connection`
+A `Connection` provides access to a HighQueue.  A `Connection` may be used to create and initialize a new HighQueue, or it may be used to attach to an existing HighQueue (presumably in shared memory.)  Once the HighQueue is created or located, the `Connection` can be used to initialize `Producer` and `Consumer` clients.
 
 ####Step-by-step:
-  * Construct a Connection object on the heap and assign it to a shared pointer (typedef: ConnectionPtr).  No construction arguments are required.
-  * If the Connection will be used to create a new HighQueue (either local or in shared memory):
-    * Construct a WaitStrategy (or two.)
-        * The Consumer WaitStrategy specifies how Consumers wait for messages, 
-        * The Producer WaitStrategy specifies how Producers will wait when the queue is full.
+  * Construct a `Connection` object on the heap and assign it to a shared pointer (`typedef: ConnectionPtr`).  No construction arguments are required.
+  * If the `Connection` will be used to create a new HighQueue (either local or in shared memory):
+    * Construct a `WaitStrategy` (or two.)
+        * The Consumer `WaitStrategy` specifies how Consumers wait for messages, 
+        * The Producer `WaitStrategy` specifies how Producers will wait when the queue is full.
             * Note: the same strategy can be used for both the Consumer and the Producers.		
-    * Construct a CreationParameters object containing the WaitStrategys and other configuration information such as the number of messages that can be queued, the maximum size of a message, etc.
+    * Construct a `CreationParameters` object containing the `WaitStrategys` and other configuration information such as the number of messages that can be queued, the maximum size of a message, etc.
         * Note that for performance reasons HighQueue does not do any dynamic memory allocation.  It must be configured properly at initialization time to achieve the best performance.
-    * Create a MemoryPool to manage the memory used by Messages.
+    * Create a `MemoryPool` to manage the memory used by Messages.
       * This is optional but strongly recommended for local HighQueues -- those that do not reside in Shared Memory.
-    * Call Connection::createLocal() or Connection::createOrOpenShared() passing in the CreationParameters and the optional MemoryPool.
-        * If you don't supply a MemoryPool, the Connection will create one based on values from the CreationParameters.  
+    * Call `Connection::createLocal()` or `Connection::createOrOpenShared()` passing in the `CreationParameter`s and the optional `MemoryPool`.
+        * If you don't supply a `MemoryPool`, the `Connection` will create one based on values from the `CreationParameters`.  
             * [The reasons for explicitly creating a MemoryPool rather than letting the Connection create one are described below.](#sharing-a-pool-of-memory-between-multiple-highqueues) 
   * If the Connection will be used only to locate an existing HighQueue in shared memory no WaitStrategys or CreationParameters are needed.
     * Call Connection::openExistingShared();
@@ -35,12 +36,13 @@ A Connection provides access to a HighQueue.  A Connection may be used to create
     connection->createLocal("HighQueue Name", parameters, memoryPool);   
 ```
 	
-The Connection may now be used to create a Consumer, one or more Producers, and the necessary Messages.
+The `Connection` may now be used to create a `Consumer`, one or more `Producers`, and the necessary `Messages`.
 
 ###To Add a Consumer
-  * Construct a Consumer passing the ConnectionPtr as an argument.
-  * Construct a Message passing the ConnectionPtr as an argument.
+  * Construct a `Consumer` passing the ConnectionPtr as an argument.
+  * Construct a `Message` passing the ConnectionPtr as an argument.
     * Most consumers will need only one Message which should be created at the time the consumer is being initialized.  This Message will be reused for each message received.
+
 ####Example:
 ```C++
     Consumer consumer(connection);
@@ -48,10 +50,11 @@ The Connection may now be used to create a Consumer, one or more Producers, and 
 ```  
   
 ###To Add One or More Producers
-  * Construct a Producer passing the Connection as the contruction argument.
-  * Construct a Message passing the Connection as an argument.
-    * Most producers will need only one Message object which should be created at the time the producer is being initialized.  This Message object will be reused for each message being sent.
+  * Construct a `Producer` passing the `Connection` as the construction argument.
+  * Construct a `Message` passing the `Connection` as an argument.
+    * Most producers will need only one `Message` object which should be created at the time the producer is being initialized.  This `Message` object will be reused for each message being sent.
 
+####Example:
 ```C++
     Producer producer(connection);
     Message producerMessage(connection);
@@ -75,7 +78,7 @@ way to populate the Message is to use the Message::emplaceBack() method.  This u
 construct the object in place.   
 > [This is similar to the emplace_back() operaton on a std::vector, hence the name emplaceBack]
 
-A typical use might look like:
+####A typical use might look like:
 ```C++
 	while(! stopping)
    {
@@ -96,7 +99,7 @@ Note that if the object to be sent is already present in memory not controlled b
 
 If the data to be sent comes from a source that can read or compose a data  into a caller-supplied buffer (for example a UDP socket), you can have the source operate directly into the Message's buffer by calling Message::getWritePosition() and Message::available() to find the location and length of the buffer.
 
-For example:
+####For example:
 ```C++
     while(! stopping)
     {
@@ -116,8 +119,8 @@ be sent.
 
 For example, suppose you have an std::string and you don't wish to copy construct it into the Message
 because even a placement new of a string can cause an expensive memory allocation.
-You could populate the message like this:
 
+####You could populate the message like this:
 ```C++
    while(! stopping)
    {
@@ -165,7 +168,7 @@ Several techniques are available to allow the Consumer to safely access the data
 The Message::get<Type>() method will return a reference to an object of the specified type 
 residing in the buffer.  This is the most effective way to access incoming data.
 
-Example:
+####Example:
 ```C++
    while(consumer.getNext(consumerMessage))
    {
@@ -197,7 +200,7 @@ Although the Connection has the ability to construct a MemoryPool in the same me
 For local (non-shared memory) the memory pool should be allocated separately and all HighQueues in the process should share the same pool.  This avoids an issue at shutdown.  Because the memory blocks get passed around as the HighQueus operate, it is quite likely that one HighQueue will actually "own" a Message buffer that was originally associated with another HighQueue.  If the MemoryPool is embedded in the HighQueue block itself, it might be released while there are other references to it -- resulting in invalid memory accesses at shut down time.   Using a common MemoryPool avoids these issues and allows the system to shut down cleanly.
 
 ##Restrictions on objects passed via shared memory
-TODO: Will be documented here RSN.   As of the time of this writing (late January 15) shared memory HighQueues are disabled.  The worked in the original proof-of-concept work, but support for them has not evolved along with other features of HighQueue. It will be easy to re-enable shared memory HighQueues when the dust settles from other development work.  If you need them *NOW* contact me about sponsoring the work!
+TODO: Will be documented here RSN.   As of the time of this writing shared memory HighQueues are disabled.  The worked in the original proof-of-concept work, but support for them has not evolved along with other features of HighQueue. It will be easy to re-enable shared memory HighQueues when the dust settles from other development work.  If you need them *NOW* contact me about sponsoring the work!
 
 ###API Notes
   * The producer may take as long as it needs to construct a message directly in the Message. If there are other producers using the same HighQueue they will be unaffected by the time it takes a particular producer to prepare its message for publication.
